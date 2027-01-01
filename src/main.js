@@ -1,176 +1,336 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { PLANETS } from './planets.js';
-import { showPlanetInfo, setupUI } from './ui.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { loadTextures } from './textures.js';
+import { createSolarSystem } from './solarSystem.js';
+import { setupUI } from './ui.js';
 import './style.css';
 
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x000011);
+const J2000_UNIX_MS = (2451545.0 - 2440587.5) * 86400000;
+const daysSinceJ2000Now = () => (Date.now() - J2000_UNIX_MS) / 86400000;
 
-const camera = new THREE.PerspectiveCamera(
-  60,
-  window.innerWidth / window.innerHeight,
-  0.1,
-  1000
-);
-camera.position.set(0, 30, 50);
+// 聚焦时取景距离（目标当前视觉半径的倍数）
+const FRAME_FACTORS = {
+  sun: 5.4,
+  mercury: 6.2,
+  venus: 6.0,
+  earth: 7.2,
+  moon: 5.8,
+  mars: 6.4,
+  jupiter: 5.4,
+  saturn: 6.6,
+  uranus: 6.4,
+  neptune: 6.4,
+};
 
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-document.getElementById('canvas-container').appendChild(renderer.domElement);
-
-const controls = new OrbitControls(camera, renderer.domElement);
-controls.enableDamping = true;
-controls.dampingFactor = 0.05;
-controls.minDistance = 10;
-controls.maxDistance = 100;
-
-const pointLight = new THREE.PointLight(0xffffff, 2, 200);
-pointLight.position.set(0, 0, 0);
-scene.add(pointLight);
-
-const ambientLight = new THREE.AmbientLight(0x404040, 0.5);
-scene.add(ambientLight);
-
-const sunGeometry = new THREE.SphereGeometry(5, 32, 32);
-const sunMaterial = new THREE.MeshBasicMaterial({ color: 0xffdd00 });
-const sun = new THREE.Mesh(sunGeometry, sunMaterial);
-scene.add(sun);
-
-const glowGeometry = new THREE.SphereGeometry(5.5, 32, 32);
-const glowMaterial = new THREE.MeshBasicMaterial({
-  color: 0xffaa00,
-  transparent: true,
-  opacity: 0.3,
-});
-const sunGlow = new THREE.Mesh(glowGeometry, glowMaterial);
-scene.add(sunGlow);
-
-
-const starsGeometry = new THREE.BufferGeometry();
-const starPositions = new Float32Array(3000);
-for (let i = 0; i < 3000; i++) {
-  starPositions[i] = (Math.random() - 0.5) * 400;
-}
-starsGeometry.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
-const starsMaterial = new THREE.PointsMaterial({ color: 0xffffff, size: 0.3 });
-scene.add(new THREE.Points(starsGeometry, starsMaterial));
-
-function createTextSprite(text) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 64;
-  const ctx = canvas.getContext('2d');
-  ctx.font = 'bold 28px Microsoft YaHei, sans-serif';
-  ctx.fillStyle = 'white';
-  ctx.textAlign = 'center';
-  ctx.fillText(text, 128, 40);
-  const texture = new THREE.CanvasTexture(canvas);
-  const spriteMaterial = new THREE.SpriteMaterial({ map: texture, transparent: true });
-  const sprite = new THREE.Sprite(spriteMaterial);
-  sprite.scale.set(4, 1, 1);
-  return sprite;
+function easeInOutCubic(t) {
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 }
 
-const planetMeshes = [];
+// 单位向量球面插值（沿大圆弧绕行），配合对数距离插值避免直线穿插恒星或中途猛冲。
+function slerpUnit(a, b, t, out) {
+  const dot = THREE.MathUtils.clamp(a.dot(b), -1, 1);
+  const angle = Math.acos(dot);
+  const sinAngle = Math.sin(angle);
+  if (sinAngle < 1e-4) return out.copy(a).lerp(b, t).normalize();
+  const w1 = Math.sin((1 - t) * angle) / sinAngle;
+  const w2 = Math.sin(t * angle) / sinAngle;
+  return out.set(a.x * w1 + b.x * w2, a.y * w1 + b.y * w2, a.z * w1 + b.z * w2).normalize();
+}
 
+async function boot() {
+  const container = document.getElementById('canvas-container');
+  const labelsLayer = document.getElementById('labels-layer');
 
-PLANETS.forEach((planetData) => {
-  const geometry = new THREE.SphereGeometry(planetData.radius, 24, 24);
-  const material = new THREE.MeshPhongMaterial({
-    color: planetData.color,
-    shininess: 30,
+  const renderer = new THREE.WebGLRenderer({
+    antialias: false, // 抗锯齿由 EffectComposer 的 4x MSAA 渲染目标完成
+    logarithmicDepthBuffer: false,
+    powerPreference: 'high-performance',
   });
-  const mesh = new THREE.Mesh(geometry, material);
-
-  const pivot = new THREE.Group();
-  pivot.add(mesh);
-  mesh.position.x = planetData.distance;
-  scene.add(pivot);
-
-  const orbitCurve = new THREE.EllipseCurve(0, 0, planetData.distance, planetData.distance);
-  const orbitPoints = orbitCurve.getPoints(64);
-  const orbitGeometry = new THREE.BufferGeometry().setFromPoints(
-    orbitPoints.map((p) => new THREE.Vector3(p.x, 0, p.y))
-  );
-  const orbitLine = new THREE.Line(
-    orbitGeometry,
-    new THREE.LineBasicMaterial({ color: 0x444444, transparent: true, opacity: 0.4 })
-  );
-  scene.add(orbitLine);
-
-  const label = createTextSprite(planetData.name);
-  label.position.set(0, planetData.radius + 0.8, 0);
-  mesh.add(label);
-
-  planetMeshes.push({ mesh, pivot, data: planetData });
-});
-
-
-const saturnEntry = planetMeshes.find((p) => p.data.name === '土星');
-if (saturnEntry) {
-  const ringGeo = new THREE.RingGeometry(2.2, 3.2, 32);
-  const ringMat = new THREE.MeshBasicMaterial({
-    color: 0xccaa66,
-    side: THREE.DoubleSide,
-    transparent: true,
-    opacity: 0.7,
-  });
-  const ring = new THREE.Mesh(ringGeo, ringMat);
-  ring.rotation.x = Math.PI / 2.5;
-  saturnEntry.mesh.add(ring);
-}
-
-const raycaster = new THREE.Raycaster();
-const pointer = new THREE.Vector2();
-let pointerDownPos = { x: 0, y: 0 };
-
-renderer.domElement.addEventListener('pointerdown', (event) => {
-  pointerDownPos.x = event.clientX;
-  pointerDownPos.y = event.clientY;
-});
-
-renderer.domElement.addEventListener('pointerup', (event) => {
-  const dx = event.clientX - pointerDownPos.x;
-  const dy = event.clientY - pointerDownPos.y;
-  if (Math.sqrt(dx * dx + dy * dy) > 5) return;
-
-  const rect = renderer.domElement.getBoundingClientRect();
-  pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
-  pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
-
-  raycaster.setFromCamera(pointer, camera);
-  const meshes = planetMeshes.map((p) => p.mesh);
-  const intersects = raycaster.intersectObjects(meshes);
-
-  if (intersects.length > 0) {
-    const hit = planetMeshes.find((p) => p.mesh === intersects[0].object);
-    if (hit) showPlanetInfo(hit.data);
-  }
-});
-
-
-function animate() {
-  requestAnimationFrame(animate);
-
-  planetMeshes.forEach(({ mesh, pivot, data }) => {
-    pivot.rotation.y += data.orbitalSpeed * 0.1;
-    mesh.rotation.y += data.rotationSpeed;
-  });
-
-  const scale = 1 + Math.sin(Date.now() * 0.002) * 0.03;
-  sunGlow.scale.set(scale, scale, scale);
-
-  controls.update();
-  renderer.render(scene, camera);
-}
-animate();
-
-window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
+  const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+  renderer.setPixelRatio(pixelRatio);
   renderer.setSize(window.innerWidth, window.innerHeight);
-});
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  container.appendChild(renderer.domElement);
 
-setupUI();
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x000000);
+
+  const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.002, 160000);
+  camera.position.set(0, 98, 166);
+
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.065;
+  controls.rotateSpeed = 0.65;
+  controls.zoomSpeed = 1.1;
+  controls.panSpeed = 0.8;
+  controls.minDistance = 8.2;
+  controls.maxDistance = 26000;
+  controls.target.set(0, 0, 0);
+
+  // 点光源 decay=0 避免外侧行星因平方反比衰减过暗（等效深空探测器曝光补偿），极低环境星光保留纯黑夜面。
+  const sunLight = new THREE.PointLight(0xfff5e6, 3.9, 0, 0);
+  scene.add(sunLight);
+  scene.add(new THREE.AmbientLight(0x8ea4c8, 0.03));
+
+  const renderTarget = new THREE.WebGLRenderTarget(window.innerWidth * pixelRatio, window.innerHeight * pixelRatio, {
+    type: THREE.HalfFloatType,
+    samples: 4,
+  });
+  const composer = new EffectComposer(renderer, renderTarget);
+  composer.setPixelRatio(pixelRatio);
+  composer.setSize(window.innerWidth, window.innerHeight);
+  composer.addPass(new RenderPass(scene, camera));
+  composer.addPass(new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.38, 0.45, 1.25));
+  composer.addPass(new OutputPass());
+
+  let simDays = daysSinceJ2000Now();
+  let speedDaysPerSecond = 0.25;
+  let paused = false;
+  let reversed = false;
+  let scaleBlend = 0;
+  let targetScaleBlend = 0;
+  let solarSystem = null;
+
+  let focusedId = null;
+  let flyAnim = null;
+  const prevFocusPos = new THREE.Vector3();
+  let prevFocusRadius = 1;
+
+  const ui = setupUI({
+    onFocus: (id) => startFlyTo(id),
+    onPauseToggle: () => {
+      paused = !paused;
+      ui.setPaused(paused);
+    },
+    onReverseToggle: () => {
+      reversed = !reversed;
+      ui.setReversed(reversed);
+    },
+    onResetNow: () => {
+      simDays = daysSinceJ2000Now();
+    },
+    onSpeedChange: (value) => {
+      speedDaysPerSecond = value;
+    },
+    onOrbitsToggle: (visible) => {
+      if (solarSystem) solarSystem.setOrbitsVisible(visible);
+    },
+    onLabelsToggle: (visible) => {
+      if (solarSystem) solarSystem.setLabelsVisible(visible);
+    },
+    onRealScaleToggle: (enabled) => {
+      targetScaleBlend = enabled ? 1 : 0;
+      // 全景下切换比例时自动平滑运镜到匹配新尺度的视角；聚焦行星时原地平滑缩放。
+      if (focusedId === null) startFlyTo(null);
+    },
+    onSkyToggle: (visible) => {
+      if (solarSystem) solarSystem.setSkyVisible(visible);
+    },
+  });
+
+  function startFlyTo(id) {
+    focusedId = id;
+    if (!solarSystem) return;
+    solarSystem.setFocused(id);
+    ui.setActiveNav(id);
+
+    if (id) {
+      const entry = solarSystem.bodies.get(id);
+      ui.showInfo(entry.data);
+      ui.updateClock(simDays);
+      ui.updateTelemetry(simDays);
+      prevFocusPos.copy(entry.root.position);
+      prevFocusRadius = entry.currentRadius;
+    } else {
+      ui.hideInfo();
+    }
+
+    const startOffset = camera.position.clone().sub(controls.target);
+    flyAnim = {
+      startWallMs: performance.now(),
+      durationMs: 1750,
+      startTarget: controls.target.clone(),
+      startDir: startOffset.clone().normalize(),
+      startLen: startOffset.length(),
+    };
+  }
+
+  let textures;
+  try {
+    textures = await loadTextures(renderer, (done, total, file) => ui.setProgress(done, total, file));
+  } catch (loadError) {
+    // 外部影像加载失败属于资源边界故障，向用户明确报告，而不是退化成假色球掩盖错误。
+    ui.showLoadError(loadError?.message || String(loadError));
+    return;
+  }
+
+  solarSystem = createSolarSystem(scene, textures, labelsLayer);
+
+  // 拾取：区分拖拽与点击，拖拽过程中接管自动飞行。
+  const raycaster = new THREE.Raycaster();
+  const pointer = new THREE.Vector2();
+  let downX = 0;
+  let downY = 0;
+  renderer.domElement.addEventListener('pointerdown', (event) => {
+    downX = event.clientX;
+    downY = event.clientY;
+    if (flyAnim) flyAnim = null;
+  });
+  renderer.domElement.addEventListener('pointerup', (event) => {
+    if (Math.hypot(event.clientX - downX, event.clientY - downY) > 6) return;
+    const rect = renderer.domElement.getBoundingClientRect();
+    pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+    pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(pointer, camera);
+    const hits = raycaster.intersectObjects(solarSystem.pickables, false);
+    if (hits.length > 0) startFlyTo(hits[0].object.userData.bodyId);
+  });
+
+  window.addEventListener('keydown', (event) => {
+    const tag = event.target?.tagName;
+    if (event.code === 'Space' && tag !== 'INPUT' && tag !== 'BUTTON') {
+      event.preventDefault();
+      paused = !paused;
+      ui.setPaused(paused);
+    } else if (event.key === 'Escape') {
+      ui.hideInfo();
+    }
+  });
+
+  window.addEventListener('resize', () => {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h);
+    composer.setSize(w, h);
+  });
+
+  const tmpDir = new THREE.Vector3();
+  const tmpSunward = new THREE.Vector3();
+  const tmpTangent = new THREE.Vector3();
+  const tmpEndDir = new THREE.Vector3();
+  const tmpTargetPos = new THREE.Vector3();
+  const tmpCurTarget = new THREE.Vector3();
+  const tmpOffset = new THREE.Vector3();
+  const upAxis = new THREE.Vector3(0, 1, 0);
+
+  function computeFraming(endDirOut) {
+    if (focusedId === null) {
+      endDirOut.set(0, 0.52, 0.85).normalize();
+      return { len: THREE.MathUtils.lerp(192, 5200, targetScaleBlend), radius: solarSystem.bodies.get('sun').currentRadius };
+    }
+    const entry = solarSystem.bodies.get(focusedId);
+    tmpTargetPos.copy(entry.root.position);
+    if (focusedId === 'sun') {
+      endDirOut.copy(flyAnim.startDir);
+      return { len: entry.currentRadius * FRAME_FACTORS.sun, radius: entry.currentRadius };
+    }
+    // 镜头落在行星向阳侧约 58° 相位角位置：呈现带晨昏线立体感的最美盈凸相，而非死黑背面。
+    tmpSunward.set(-entry.root.position.x, -entry.root.position.y, -entry.root.position.z).normalize();
+    tmpTangent.crossVectors(upAxis, tmpSunward);
+    if (tmpTangent.lengthSq() < 1e-6) tmpTangent.set(1, 0, 0);
+    tmpTangent.normalize();
+    endDirOut.copy(tmpSunward).multiplyScalar(0.52).addScaledVector(tmpTangent, 0.76).addScaledVector(upAxis, 0.36).normalize();
+    return { len: entry.currentRadius * FRAME_FACTORS[focusedId], radius: entry.currentRadius };
+  }
+
+  function updateCamera(dt, now) {
+    if (flyAnim) {
+      const p = Math.min((now - flyAnim.startWallMs) / flyAnim.durationMs, 1);
+      const e = easeInOutCubic(p);
+
+      const { len: endLen, radius: targetRadius } = computeFraming(tmpEndDir);
+      if (focusedId === null) tmpTargetPos.set(0, 0, 0);
+
+      slerpUnit(flyAnim.startDir, tmpEndDir, e, tmpDir);
+      const len = Math.exp(THREE.MathUtils.lerp(Math.log(flyAnim.startLen), Math.log(endLen), e));
+      tmpCurTarget.copy(flyAnim.startTarget).lerp(tmpTargetPos, e);
+
+      controls.target.copy(tmpCurTarget);
+      camera.position.copy(tmpCurTarget).addScaledVector(tmpDir, len);
+      controls.minDistance = focusedId ? targetRadius * 1.28 : solarSystem.bodies.get('sun').currentRadius * 1.25;
+      controls.maxDistance = 26000;
+      controls.update();
+
+      prevFocusPos.copy(tmpTargetPos);
+      prevFocusRadius = targetRadius;
+      if (p >= 1) flyAnim = null;
+      return;
+    }
+
+    if (focusedId !== null) {
+      const entry = solarSystem.bodies.get(focusedId);
+      const pos = entry.root.position;
+      tmpOffset.copy(pos).sub(prevFocusPos);
+      camera.position.add(tmpOffset);
+      controls.target.add(tmpOffset);
+
+      // 比例切换时保持目标在画面中的视大小不变
+      if (prevFocusRadius > 0 && entry.currentRadius > 0) {
+        tmpOffset.copy(camera.position).sub(controls.target).multiplyScalar(entry.currentRadius / prevFocusRadius);
+        camera.position.copy(controls.target).add(tmpOffset);
+      }
+
+      controls.minDistance = entry.currentRadius * 1.28;
+      controls.maxDistance = Math.max(260, entry.currentRadius * 380);
+      prevFocusPos.copy(pos);
+      prevFocusRadius = entry.currentRadius;
+    } else {
+      controls.minDistance = solarSystem.bodies.get('sun').currentRadius * 1.25;
+      controls.maxDistance = 26000;
+    }
+    controls.update();
+  }
+
+  solarSystem.update(simDays, 0, scaleBlend, camera);
+  composer.render();
+  ui.updateClock(simDays);
+  ui.updateTelemetry(simDays);
+  ui.hideLoading();
+
+  let lastTime = performance.now();
+  let lastUiMs = 0;
+  let elapsedSeconds = 0;
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    // 限制单帧最大步长，防止后台标签页恢复时出现时间跳变
+    const rawDt = (now - lastTime) / 1000;
+    const dt = Math.min(rawDt, 0.1);
+    const animDt = Math.min(rawDt, 0.5);
+    lastTime = now;
+    elapsedSeconds += dt;
+
+    if (!paused) {
+      simDays += dt * speedDaysPerSecond * (reversed ? -1 : 1);
+    }
+
+    if (Math.abs(targetScaleBlend - scaleBlend) > 1e-4) {
+      scaleBlend = THREE.MathUtils.damp(scaleBlend, targetScaleBlend, 3.2, animDt);
+    } else {
+      scaleBlend = targetScaleBlend;
+    }
+
+    solarSystem.update(simDays, elapsedSeconds, scaleBlend, camera);
+    updateCamera(dt, now);
+
+    if (now - lastUiMs >= 150) {
+      lastUiMs = now;
+      ui.updateClock(simDays);
+      ui.updateTelemetry(simDays);
+    }
+
+    composer.render();
+  }
+  requestAnimationFrame(frame);
+}
+
+boot();

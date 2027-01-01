@@ -2,23 +2,101 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>太阳系模拟</title>
-  <link rel="stylesheet" href="/src/style.css" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#020409" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='14' fill='%23ffcc55'/%3E%3Cellipse cx='32' cy='32' rx='28' ry='8' fill='none' stroke='%23ffcc55' stroke-width='3' transform='rotate(-25 32 32)'/%3E%3C/svg%3E" />
+  <title>太阳系 · 拟真星历模拟</title>
 </head>
 <body>
   <div id="canvas-container"></div>
+  <div id="labels-layer"></div>
+  <div class="vignette" aria-hidden="true"></div>
 
-  <div id="info-panel" class="hidden">
-    <button id="close-panel">&times;</button>
+  <div id="loading-screen">
+    <div class="loading-card">
+      <div class="loading-kicker">SOLAR SYSTEM · REAL-TIME EPHEMERIS</div>
+      <h1>太阳系</h1>
+      <div class="loading-bar"><div id="loading-bar-fill"></div></div>
+      <p id="loading-status">正在加载高精度行星影像…</p>
+    </div>
+  </div>
+
+  <header id="top-bar" class="glass">
+    <div class="brand">
+      <h1>太阳系</h1>
+      <span class="brand-sub">J2000 星历 · 开普勒轨道</span>
+    </div>
+
+    <div class="clock-box">
+      <div id="sim-date">—</div>
+      <div id="sim-rate-label">时间流速：—</div>
+    </div>
+
+    <div class="time-controls">
+      <div class="time-buttons">
+        <button id="btn-pause" class="ctrl-btn" type="button" title="暂停 / 继续（空格键）">暂停</button>
+        <button id="btn-reverse" class="ctrl-btn" type="button" title="反转时间流向">反向</button>
+        <button id="btn-now" class="ctrl-btn" type="button" title="回到当前真实时刻">此刻</button>
+      </div>
+      <input id="speed-slider" type="range" min="-1.55" max="1.5" step="0.01" value="-0.6" aria-label="时间流速" />
+      <div class="speed-presets">
+        <button type="button" data-speed="0.03" class="preset-btn">慢速</button>
+        <button type="button" data-speed="0.25" class="preset-btn active">标准</button>
+        <button type="button" data-speed="2" class="preset-btn">快速</button>
+        <button type="button" data-speed="20" class="preset-btn">高速</button>
+      </div>
+    </div>
+  </header>
+
+  <section id="settings-panel" class="glass" aria-label="显示设置">
+    <div class="settings-title">显示设置</div>
+    <label class="toggle-row">
+      <span>轨道线</span>
+      <input type="checkbox" id="toggle-orbits" checked />
+      <i class="switch"></i>
+    </label>
+    <label class="toggle-row">
+      <span>天体标签</span>
+      <input type="checkbox" id="toggle-labels" checked />
+      <i class="switch"></i>
+    </label>
+    <label class="toggle-row">
+      <span>真实天文比例</span>
+      <input type="checkbox" id="toggle-real-scale" />
+      <i class="switch"></i>
+    </label>
+    <label class="toggle-row">
+      <span>银河与星空</span>
+      <input type="checkbox" id="toggle-sky" checked />
+      <i class="switch"></i>
+    </label>
+    <p id="scale-note">观赏比例：行星尺寸与间距已放大以便观察</p>
+  </section>
+
+  <aside id="info-panel" class="glass hidden" aria-live="polite">
+    <button id="close-panel" type="button" title="关闭信息面板（Esc）" aria-label="关闭">&times;</button>
+    <div id="planet-kicker" class="panel-kicker">PLANET</div>
     <h2 id="planet-name"></h2>
     <p id="planet-description"></p>
+    <div class="live-telemetry">
+      <div class="telemetry-row">
+        <span id="live-dist-label">距太阳</span>
+        <strong id="live-dist-value">—</strong>
+      </div>
+      <div class="telemetry-row">
+        <span id="live-light-label">阳光传播需时</span>
+        <strong id="live-light-time">—</strong>
+      </div>
+    </div>
     <ul id="planet-facts"></ul>
-  </div>
+  </aside>
 
-  <div id="controls-hint">
-    <p>拖拽旋转 · 滚轮缩放 · 点击行星查看信息</p>
-  </div>
+  <nav id="body-nav" class="glass" aria-label="天体导航"></nav>
+
+  <div id="controls-hint">拖拽旋转 · 滚轮缩放 · 点击天体追踪 · 空格暂停</div>
+  <footer id="attribution">
+    影像贴图：<a href="https://www.solarsystemscope.com/" target="_blank" rel="noopener noreferrer">Solar System Scope</a> (CC BY 4.0) · NASA / JPL 轨道根数
+  </footer>
 
   <script type="module" src="/src/main.js"></script>
 </body>
