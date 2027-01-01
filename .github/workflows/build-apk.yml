@@ -8,6 +8,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      BUILD_TOOLS_VERSION: '35.0.0'
 
     steps:
       - uses: actions/checkout@v4
@@ -35,6 +37,9 @@ jobs:
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          # Override v3's default list, which includes the obsolete "tools" package.
+          packages: 'platform-tools platforms;android-36 build-tools;${{ env.BUILD_TOOLS_VERSION }}'
 
       - name: Make gradlew executable
         run: chmod +x android/gradlew
@@ -43,8 +48,14 @@ jobs:
         working-directory: android
         run: ./gradlew assembleDebug
 
+      - name: Verify debug APK signature
+        run: |
+          "$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION/apksigner" verify --verbose \
+            android/app/build/outputs/apk/debug/app-debug.apk
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: solar-system-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
