@@ -55,7 +55,7 @@ export function createOrbitLine(colorHex) {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   const material = new THREE.LineBasicMaterial({
-    color: colorHex,
+    color: new THREE.Color(colorHex).lerp(new THREE.Color(0xadbed7), 0.78),
     transparent: true,
     opacity: 0.24,
     depthWrite: false,

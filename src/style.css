@@ -1,639 +1,460 @@
+@property --shift {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
 :root {
-  --bg: #020409;
-  --glass-bg: rgba(9, 13, 24, 0.68);
-  --glass-border: rgba(148, 178, 230, 0.14);
-  --text: #edf2ff;
-  --muted: #8d9bb8;
-  --accent: #7cb4ff;
-  --accent-soft: rgba(124, 180, 255, 0.16);
-  --gold: #f3c56b;
-  --font-sans: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', system-ui, -apple-system, sans-serif;
-  --font-mono: 'SF Mono', 'JetBrains Mono', Consolas, 'Courier New', monospace;
-}
-
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
-  -webkit-tap-highlight-color: transparent;
-}
-
-html,
-body {
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  background: var(--bg);
-  color: var(--text);
-  font-family: var(--font-sans);
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-button {
-  font-family: inherit;
-  color: inherit;
-  cursor: pointer;
-}
-
-.glass {
-  background: var(--glass-bg);
-  backdrop-filter: blur(20px) saturate(135%);
-  -webkit-backdrop-filter: blur(20px) saturate(135%);
-  border: 1px solid var(--glass-border);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.05),
-    0 14px 40px rgba(0, 0, 0, 0.42);
-}
-
-#canvas-container,
-#canvas-container canvas {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
-  touch-action: none;
-}
-
-#labels-layer {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  overflow: hidden;
-  z-index: 5;
-}
-
-.body-label {
-  position: absolute;
-  top: 0;
-  left: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 9px;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  background: rgba(4, 8, 18, 0.28);
-  color: rgba(236, 242, 255, 0.9);
-  font-size: 12px;
-  letter-spacing: 1.5px;
-  white-space: nowrap;
-  text-shadow: 0 1px 4px #000, 0 0 12px rgba(0, 0, 0, 0.9);
-  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
-  will-change: transform, opacity;
-}
-
-.body-label::before {
-  content: '';
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--accent, #9cc4ff);
-  box-shadow: 0 0 8px var(--accent, #9cc4ff);
-}
-
-.body-label:hover {
-  background: rgba(14, 24, 48, 0.82);
-  border-color: rgba(124, 180, 255, 0.35);
+  color-scheme: dark;
+  --muted: rgba(230, 237, 249, .74);
+  --hairline: rgba(235, 244, 255, .17);
+  --side: clamp(22px, 2.8vw, 54px);
+  --top: calc(env(safe-area-inset-top) + clamp(20px, 3.6vh, 44px));
+  --bottom: calc(env(safe-area-inset-bottom) + clamp(18px, 3.8vh, 48px));
+  --control: 50px;
+  --item: clamp(64px, 5.4vw, 86px);
+  --dock-height: 96px;
+  --small: 12px;
+  --body: 15px;
+  --heading: 22px;
+  --title: clamp(46px, 4.7vw, 76px);
+  font: 400 var(--body)/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  font-variant-numeric: tabular-nums;
+  background: #020409;
   color: #fff;
 }
 
-.body-label.label-minor {
-  font-size: 11px;
-  letter-spacing: 1px;
-  color: rgba(214, 224, 244, 0.78);
-}
-
-.vignette {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  background: radial-gradient(ellipse at center, transparent 58%, rgba(0, 0, 0, 0.34) 100%);
-  z-index: 2;
-}
-
-/* 加载遮罩 */
-#loading-screen {
-  position: fixed;
-  inset: 0;
-  z-index: 1000;
-  display: flex;
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+body { overflow: hidden; user-select: none; -webkit-user-select: none; }
+h1, h2 { font-size: var(--heading); font-weight: 600; }
+button, input { font: inherit; color: inherit; border: none; background: transparent; cursor: pointer; }
+button {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(circle at 50% 45%, #0b1326 0%, #020409 65%);
-  transition: opacity 0.9s ease, visibility 0.9s ease;
+  flex-shrink: 0;
+  white-space: nowrap;
+  border-radius: 999px;
+  transition: background-color .15s, scale .15s, color .15s;
+  touch-action: manipulation;
 }
+button:active { scale: .94; }
+:focus-visible { outline: 2px solid #93caff; outline-offset: -2px; }
+[data-icon], [data-icon] svg { display: block; width: 22px; height: 22px; flex: none; pointer-events: none; }
+[data-icon] svg { width: 100%; height: 100%; }
+[data-icon="down"], [data-icon="right"] { width: 12px; height: 12px; }
+[data-icon="down"] { color: var(--muted); }
+[aria-expanded="true"] [data-icon="down"] { rotate: 180deg; }
 
-#loading-screen.done {
-  opacity: 0;
-  visibility: hidden;
+/* WebGL 处理后方星空的透镜折射，前景保持清晰的文字与随光源变化的高光。 */
+.glass {
+  position: relative;
+  isolation: isolate;
+  border: none;
+  border-radius: 999px;
+  color: #fff;
+  background:
+    radial-gradient(120px 72px at var(--light-x, -150px) var(--light-y, 0), rgb(255 255 255 / .14), transparent),
+    linear-gradient(155deg, rgb(241 247 255 / .17), rgb(148 166 194 / .08) 48%, rgb(208 224 245 / .135)),
+    rgb(19 23 32 / .44);
+  box-shadow: 0 8px 28px #0003, 0 2px 6px #0002, inset 0 0 9px #e5f0ff1f, inset 0 1.5px 1px #ffffff29, inset 0 -1px 1px #ffffff26;
+  -webkit-backdrop-filter: saturate(145%) blur(3px);
+  backdrop-filter: saturate(145%) blur(3px);
+}
+.glass::after, .nav-btn.active::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  padding: 1px;
+  background:
+    radial-gradient(65px 52px at var(--light-x, -150px) var(--light-y, 0), white, transparent),
+    linear-gradient(158deg, #fffe, #eaf2ff47 34%, #dce8fd24 59%, #e2eeff4d 82%, #ffffffbd);
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+}
+.round { width: var(--control); height: var(--control); }
+button[aria-expanded="true"], .presets [aria-pressed="true"] { background-color: #ffffff36; }
+@media (hover: hover) {
+  button:hover { background-color: #ffffff18; }
+  button.glass:hover { background-color: #dceaff26; }
+  .nav-btn:hover .thumb { scale: 1.11; }
+}
+#canvas-container, #canvas-container canvas, #labels-layer, #loading-screen {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#canvas-container canvas { touch-action: none; cursor: grab; }
+#canvas-container canvas:active { cursor: grabbing; }
+#labels-layer { pointer-events: none; overflow: hidden; }
+.body-label::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  height: 1px;
+  width: var(--leader);
+  transform-origin: left;
+  transform: rotate(var(--angle)) translateX(var(--start));
+  background: #e7f0ff69;
   pointer-events: none;
 }
-
-.loading-card {
-  width: min(420px, 84vw);
-  text-align: center;
+.body-label {
+  pointer-events: auto;
+  position: absolute;
+  inset: 0 auto auto 0;
+  height: 26px;
+  padding-inline: 8px;
+  color: #f6f8ff;
+  font-size: var(--small);
+  text-shadow: 0 1px 4px #000, 0 0 8px #000;
+  will-change: transform, opacity;
+}
+.body-label::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--accent);
 }
 
-.loading-kicker {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 3px;
-  color: var(--muted);
-  margin-bottom: 14px;
+#loading-screen {
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  background: #03060c;
+  transition: opacity .45s, visibility .45s;
 }
+#loading-screen.done { opacity: 0; visibility: hidden; pointer-events: none; }
+.loading-card { width: min(260px, 80vw); text-align: center; }
+.loading-card [data-icon] { margin: auto; width: 56px; height: 56px; }
+.loading-bar { height: 3px; background: #fff2; margin: 26px 0 12px; border-radius: 3px; overflow: hidden; }
+#loading-bar-fill { height: 100%; width: 0; background: white; transition: width .2s; }
+#loading-status { font-size: var(--small); color: var(--muted); }
 
-.loading-card h1 {
-  font-size: 40px;
-  font-weight: 300;
-  letter-spacing: 12px;
-  padding-left: 12px;
-  margin-bottom: 30px;
-  background: linear-gradient(180deg, #fff 20%, #9dc2ff 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+/* 时间和相机工具 */
+#top-bar, .brand, .tools, .time-bar, .playback, .identity, .panel-head, .date-actions {
+  display: flex;
+  align-items: center;
 }
-
-.loading-bar {
-  height: 2px;
-  background: rgba(255, 255, 255, 0.1);
-  border-radius: 2px;
-  overflow: hidden;
-}
-
-#loading-bar-fill {
-  height: 100%;
-  width: 0%;
-  background: linear-gradient(90deg, #4f8dff, #b9d6ff);
-  box-shadow: 0 0 14px rgba(124, 180, 255, 0.8);
-  transition: width 0.25s ease;
-}
-
-#loading-status {
-  margin-top: 14px;
-  font-size: 12px;
-  color: var(--muted);
-  letter-spacing: 1px;
-}
-
-#loading-screen.error #loading-bar-fill {
-  background: #ff5d5d;
-}
-
-#loading-screen.error #loading-status {
-  color: #ff8d8d;
-  line-height: 1.6;
-}
-
-/* 顶栏 */
 #top-bar {
   position: fixed;
-  top: 16px;
-  left: 20px;
-  right: 20px;
-  z-index: 20;
-  border-radius: 16px;
-  padding: 12px 20px;
-  display: flex;
-  align-items: center;
+  z-index: 2;
+  top: var(--top);
+  left: max(env(safe-area-inset-left), var(--side));
+  right: max(env(safe-area-inset-right), var(--side));
   justify-content: space-between;
-  gap: 20px;
-}
-
-.brand h1 {
-  font-size: 19px;
-  font-weight: 500;
-  letter-spacing: 4px;
-}
-
-.brand-sub {
-  display: block;
-  margin-top: 3px;
-  font-size: 10px;
-  letter-spacing: 1.4px;
-  color: var(--muted);
-}
-
-.clock-box {
-  text-align: center;
-  min-width: 210px;
-}
-
-#sim-date {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  font-size: 16px;
-  letter-spacing: 1px;
-  color: #f4f7ff;
-}
-
-#sim-rate-label {
-  margin-top: 4px;
-  font-size: 11px;
-  color: var(--gold);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.5px;
-}
-
-.time-controls {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  align-items: flex-end;
-}
-
-.time-buttons,
-.speed-presets {
-  display: flex;
-  gap: 6px;
-}
-
-.ctrl-btn,
-.preset-btn {
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 8px;
-  font-size: 12px;
-  padding: 4px 10px;
-  color: rgba(235, 242, 255, 0.88);
-  transition: all 0.18s ease;
-}
-
-.ctrl-btn:hover,
-.preset-btn:hover {
-  background: rgba(124, 180, 255, 0.12);
-  border-color: rgba(124, 180, 255, 0.35);
-}
-
-.ctrl-btn.active,
-.preset-btn.active {
-  background: var(--accent-soft);
-  border-color: rgba(124, 180, 255, 0.55);
-  color: #cfe3ff;
-}
-
-#speed-slider {
-  width: 230px;
-  height: 3px;
-  accent-color: var(--accent);
-  cursor: pointer;
-}
-
-/* 显示设置 */
-#settings-panel {
-  position: fixed;
-  top: 108px;
-  left: 20px;
-  z-index: 20;
-  width: 214px;
-  border-radius: 14px;
-  padding: 13px 15px;
-}
-
-.settings-title {
-  font-size: 11px;
-  letter-spacing: 2px;
-  color: var(--muted);
-  margin-bottom: 10px;
-}
-
-.toggle-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  position: relative;
-  padding: 6px 0;
-  font-size: 12.5px;
-  color: rgba(236, 242, 255, 0.88);
-  cursor: pointer;
-}
-
-.toggle-row input {
-  position: absolute;
-  opacity: 0;
   pointer-events: none;
 }
-
-.switch {
-  width: 30px;
-  height: 17px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.12);
-  position: relative;
-  transition: background 0.2s ease;
-}
-
-.switch::after {
-  content: '';
+#top-bar button, .time-bar { pointer-events: auto; }
+.brand { gap: 11px; letter-spacing: .05em; text-shadow: 0 1px 8px #000; }
+.brand [data-icon] { width: 38px; height: 38px; }
+.tools { gap: 12px; }
+.time-bar {
   position: absolute;
-  top: 2.5px;
-  left: 3px;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: #cbd6ee;
-  transition: transform 0.2s ease, background 0.2s ease;
-}
-
-.toggle-row input:checked + .switch {
-  background: rgba(124, 180, 255, 0.55);
-}
-
-.toggle-row input:checked + .switch::after {
-  transform: translateX(12px);
-  background: #fff;
-}
-
-#scale-note {
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px solid rgba(255, 255, 255, 0.07);
-  font-size: 10.5px;
-  line-height: 1.5;
-  color: var(--muted);
-}
-
-/* 信息面板 */
-#info-panel {
-  position: fixed;
-  top: 108px;
-  right: 20px;
-  width: 326px;
-  max-height: calc(100vh - 196px);
-  overflow-y: auto;
-  z-index: 20;
-  border-radius: 18px;
-  padding: 22px 22px 18px;
-  transition: opacity 0.32s ease, transform 0.32s ease;
-}
-
-#info-panel.hidden {
-  opacity: 0;
-  transform: translateX(28px);
-  pointer-events: none;
-}
-
-#close-panel {
-  position: absolute;
-  top: 12px;
-  right: 14px;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  border: none;
-  background: rgba(255, 255, 255, 0.06);
-  color: rgba(255, 255, 255, 0.75);
-  font-size: 20px;
-  line-height: 1;
-  transition: background 0.2s ease;
-}
-
-#close-panel:hover {
-  background: rgba(255, 255, 255, 0.15);
-  color: #fff;
-}
-
-.panel-kicker {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 3px;
-  color: var(--accent);
-  margin-bottom: 6px;
-}
-
-#planet-name {
-  font-size: 30px;
-  font-weight: 500;
-  letter-spacing: 4px;
-  margin-bottom: 12px;
-}
-
-#planet-description {
-  font-size: 13px;
-  line-height: 1.75;
-  color: rgba(220, 229, 248, 0.85);
-  margin-bottom: 16px;
-}
-
-.live-telemetry {
-  background: rgba(124, 180, 255, 0.06);
-  border: 1px solid rgba(124, 180, 255, 0.14);
-  border-radius: 12px;
-  padding: 10px 13px;
-  margin-bottom: 14px;
-}
-
-.telemetry-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 12px;
-  padding: 3px 0;
-  color: var(--muted);
-}
-
-.telemetry-row strong {
-  font-family: var(--font-mono);
-  font-weight: 500;
-  color: #e4eeff;
-  font-variant-numeric: tabular-nums;
-}
-
-#planet-facts {
-  list-style: none;
-}
-
-#planet-facts li {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 12px;
-  padding: 8px 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.065);
-  font-size: 12.5px;
-}
-
-#planet-facts li:last-child {
-  border-bottom: none;
-}
-
-#planet-facts li span {
-  color: var(--muted);
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-#planet-facts li strong {
-  font-weight: 400;
-  color: rgba(240, 245, 255, 0.94);
-  text-align: right;
-  line-height: 1.45;
-}
-
-/* 底部天体导航 */
-#body-nav {
-  position: fixed;
-  bottom: 22px;
   left: 50%;
-  transform: translateX(-50%);
-  z-index: 20;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 6px 8px;
-  border-radius: 999px;
-  max-width: calc(100vw - 32px);
-  overflow-x: auto;
-  scrollbar-width: none;
+  translate: -50% 0;
+  padding: 5px;
+  height: calc(var(--control) + 4px);
+  font-weight: 500;
 }
-
-#body-nav::-webkit-scrollbar {
-  display: none;
+.time-bar button { height: 100%; gap: 10px; }
+#btn-date { padding: 0 15px; }
+#btn-date [data-icon="calendar"] { width: 19px; height: 19px; }
+#sim-date { white-space: pre; }
+#sim-date span { color: var(--muted); font-size: var(--small); }
+.playback { height: 100%; padding-inline: 8px; position: relative; }
+.playback::before, .playback::after {
+  content: "";
+  width: 1px;
+  height: 42%;
+  position: absolute;
+  left: 0;
+  background: var(--hairline);
 }
-
-.nav-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  border: 1px solid transparent;
-  background: transparent;
-  border-radius: 999px;
-  padding: 7px 13px;
-  font-size: 12.5px;
-  white-space: nowrap;
-  color: rgba(225, 234, 252, 0.82);
-  transition: all 0.2s ease;
-}
-
-.nav-btn::before {
-  content: '';
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--dot, var(--accent));
-  box-shadow: 0 0 8px var(--dot, transparent);
-}
-
-.nav-btn.overview-btn::before {
-  display: none;
-}
-
-.nav-btn:hover {
-  background: rgba(255, 255, 255, 0.07);
-  color: #fff;
-}
-
-.nav-btn.active {
-  background: var(--accent-soft);
-  border-color: rgba(124, 180, 255, 0.45);
-  color: #fff;
-}
-
-#controls-hint {
+.playback::after { left: auto; right: 0; }
+.playback button { width: 42px; }
+.playback [aria-pressed="true"] { color: #8fc8ff; }
+#btn-pause [data-icon] { width: 25px; height: 25px; }
+#btn-speed { width: 132px; }
+.camera-tools {
   position: fixed;
-  left: 22px;
-  bottom: 26px;
-  z-index: 10;
-  font-size: 11px;
-  letter-spacing: 1px;
-  color: rgba(180, 196, 226, 0.55);
+  right: max(env(safe-area-inset-right), var(--side));
+  top: 48%;
+  translate: 0 -50%;
+  display: grid;
+  gap: 14px;
+}
+.zoom { display: grid; }
+.zoom::before {
+  content: "";
+  position: absolute;
+  height: 1px;
+  left: 22%;
+  right: 22%;
+  top: 50%;
+  background: var(--hairline);
+}
+.zoom button { width: var(--control); height: var(--control); }
+
+/* 正文直接置于星空，详情按需展开。 */
+#summary {
+  position: fixed;
+  top: 47%;
+  left: max(env(safe-area-inset-left), 6vw);
+  translate: 0 -50%;
+  width: clamp(268px, 22vw, 350px);
+  text-shadow: 0 1px 6px #0009;
   pointer-events: none;
 }
+#summary::before {
+  content: "";
+  position: absolute;
+  inset: -25% -35%;
+  z-index: -1;
+  background: radial-gradient(ellipse, #02050bb8, transparent 72%);
+}
+.identity { align-items: baseline; gap: 16px; white-space: nowrap; width: max-content; }
+#planet-name { font-size: var(--title); letter-spacing: .025em; line-height: 1.46; margin-block: -.14em; font-weight: 500; }
+#planet-english { color: var(--muted); font-size: var(--heading); letter-spacing: .025em; font-weight: 400; }
+#planet-description, #details-description { color: #e2e7f0ed; line-height: 1.85; text-wrap: pretty; }
+#planet-description { margin-top: 19px; text-wrap: balance; }
+.telemetry { margin: clamp(20px, 3.7vh, 38px) 0; width: 94%; display: grid; gap: 15px; }
+dl > div, .toggle-row, .panel-head, .date-actions { display: flex; align-items: center; justify-content: space-between; }
+dt, #scale-note, #attribution { color: var(--muted); }
+dt { flex-shrink: 0; display: flex; align-items: center; gap: 11px; }
+dd { text-align: right; font-weight: 500; }
+dt [data-icon] { width: 19px; height: 19px; }
+#btn-details { height: 46px; padding: 0 20px; font-weight: 500; gap: 13px; pointer-events: auto; }
+#btn-details [data-icon] { color: var(--muted); }
 
-#attribution {
+/* 底部天体选择器 */
+#dock {
   position: fixed;
-  left: 22px;
-  bottom: 7px;
-  z-index: 10;
-  font-size: 10px;
-  color: rgba(150, 166, 198, 0.42);
+  bottom: var(--bottom);
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  align-items: stretch;
+  padding: 7px;
+  gap: 9px;
+  height: var(--dock-height);
+  border-radius: 38px;
+  max-width: calc(100% - 2 * var(--side));
+}
+#body-nav {
+  display: flex;
+  min-width: 0;
+  scroll-snap-type: x mandatory;
+  gap: 2px;
+  overflow-x: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  border-radius: 31px;
+}
+#body-nav::-webkit-scrollbar { display: none; }
+.nav-btn {
+  position: relative;
+  scroll-snap-align: start;
+  width: var(--item);
+  flex-direction: column;
+  gap: 6px;
+  font-size: var(--small);
+  font-weight: 500;
+  color: #e5eaf4d9;
+  border-radius: 31px;
+}
+#dock::before {
+  content: "";
+  position: absolute;
+  left: calc(var(--item) + 11px);
+  top: 26%;
+  width: 1px;
+  height: 48%;
+  background: var(--hairline);
+}
+.nav-btn.active { color: white; }
+.nav-btn.active::after {
+  translate: var(--shift, 0) 0;
+}
+.nav-btn.active::before {
+  pointer-events: none;
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  translate: var(--shift, 0) 0;
+  background: linear-gradient(135deg, #ffffff38, #dfefff1f);
+  color: white;
+  box-shadow: inset 0 0 10px #fff2;
+}
+[data-icon="overview"] { width: 31px; height: 36px; }
+.thumb {
+  width: 100%;
+  height: 36px;
+  object-fit: contain;
+  pointer-events: none;
+  transition: scale .18s;
 }
 
-#attribution a {
-  color: rgba(170, 196, 245, 0.6);
-  text-decoration: none;
+/* 弹层 */
+.popup, #info-panel {
+  position: fixed;
+  border-radius: 28px;
+  width: min(calc(100vw - 32px), 306px);
+  max-height: calc(100dvh - var(--top) - 88px);
+  overflow: auto;
+  padding: 22px;
+  background-color: #151a24b8;
+  -webkit-backdrop-filter: saturate(165%) blur(28px);
+  backdrop-filter: saturate(165%) blur(28px);
+  scrollbar-width: thin;
 }
-
-#attribution a:hover {
-  color: #cfe2ff;
-  text-decoration: underline;
+.popup {
+  z-index: 4;
+  top: calc(var(--top) + var(--control) + 16px);
+  left: 50%;
+  translate: -50% 0;
+  transform-origin: top;
+  animation: appear .18s ease-out;
 }
-
-@media (max-width: 1100px) {
-  #controls-hint {
-    display: none;
-  }
-  .brand-sub {
-    display: none;
-  }
-  #speed-slider {
-    width: 180px;
-  }
+#date-panel { margin-left: -115px; }
+#speed-panel { margin-left: 138px; }
+#settings-panel { left: auto; right: max(env(safe-area-inset-right), var(--side)); translate: none; }
+#settings-panel h2 { margin-bottom: 10px; }
+.toggle-row { cursor: pointer; min-height: 46px; }
+.toggle-row input {
+  appearance: none;
+  border-radius: 16px;
+  width: 48px;
+  padding: 3px;
+  background: #ffffff38;
+  transition: background .18s;
 }
+.toggle-row input:checked { background: #34c759; }
+.toggle-row input::before {
+  content: "";
+  display: block;
+  height: 23px;
+  width: 23px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 4px #0003;
+  transition: translate .18s;
+}
+.toggle-row input:checked::before { translate: 19px; }
+#scale-note, #attribution { font-size: var(--small); line-height: 1.7; margin-top: 10px; }
+#attribution { border-top: 1px solid var(--hairline); padding-top: 12px; }
+a { color: inherit; }
+#date-input, .date-actions button, .presets button { background: #ffffff14; padding: 10px; }
+#date-input { display: block; margin: 18px 0; width: 100%; border-radius: 12px; }
+.date-actions button { padding-inline: 20px; }
+.date-actions [type="submit"] { background: #fff; color: #101520; }
+#speed-slider { width: 100%; margin: 18px 0; accent-color: #fff; }
+.presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.presets button { font-size: var(--small); }
+.presets button[aria-pressed="true"] { background: #fff; color: #13151b; }
+#info-panel { margin: auto; padding: 22px 26px; max-height: 88dvh; width: min(448px, 92vw); }
+#info-panel[open] { animation: appear .2s ease-out; }
+#info-panel::backdrop { background: #0006; }
+#close-panel { width: 36px; height: 36px; background: #fff2; }
+#close-panel [data-icon] { width: 18px; height: 18px; }
+#details-description { margin: 17px 0; }
+#planet-facts > div { padding: 10px 0; border-top: 1px solid var(--hairline); gap: 12px; }
+@keyframes appear { from { opacity: 0; scale: .95; } }
 
-@media (max-width: 780px) {
-  #top-bar {
-    top: 10px;
-    left: 10px;
-    right: 10px;
-    padding: 10px 12px;
-    flex-wrap: wrap;
-    gap: 10px;
-  }
-  .brand h1 {
-    font-size: 16px;
-    letter-spacing: 2px;
-  }
-  .clock-box {
-    min-width: 0;
-    flex: 1;
-    text-align: right;
-  }
-  #sim-date {
-    font-size: 13px;
-  }
-  .time-controls {
-    width: 100%;
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-  }
-  #speed-slider {
-    flex: 1;
-    min-width: 90px;
-    width: auto;
-  }
-  #settings-panel {
-    top: 132px;
-    left: 10px;
-    width: 152px;
-    padding: 9px 11px;
-  }
-  .toggle-row {
-    font-size: 11.5px;
-  }
-  #scale-note {
-    display: none;
-  }
-  #info-panel {
-    top: auto;
-    bottom: 74px;
-    right: 10px;
-    left: 10px;
-    width: auto;
-    max-height: 44vh;
-    padding: 16px 18px;
-  }
-  #info-panel.hidden {
-    transform: translateY(24px);
-  }
-  #body-nav {
-    bottom: 12px;
-  }
-  #attribution {
-    display: none;
-  }
+@media (max-width: 1040px), (max-height: 680px) {
+  :root { --side: 20px; --control: 44px; --dock-height: 82px; --item: 61px; --title: 46px; }
+  .brand { gap: 7px; }
+  .brand [data-icon] { width: 32px; height: 32px; }
+  .tools { gap: 8px; }
+  .time-bar { font-size: var(--small); }
+  #btn-date { padding: 0 10px; }
+  #btn-speed { width: 101px; }
+  .playback button { width: 35px; }
+  #summary { left: 4vw; width: 248px; }
+  .telemetry { margin: 20px 0; gap: 11px; }
+  #planet-description { margin-top: 12px; }
+  #dock { padding: 6px; border-radius: 32px; }
+  #body-nav, .nav-btn { border-radius: 26px; }
+  .nav-btn { gap: 4px; }
+  .thumb, [data-icon="overview"] { height: 30px; }
+}
+@media (max-width: 800px) {
+  :root { --side: 14px; --top: calc(env(safe-area-inset-top) + 14px); --bottom: calc(env(safe-area-inset-bottom) + 15px); }
+  .time-bar { top: calc(var(--control) + 12px); width: min(380px, 100vw - 24px); height: 46px; justify-content: space-between; }
+  #btn-date [data-icon="calendar"], #btn-date [data-icon="down"] { display: none; }
+  #btn-date { padding: 0 8px; }
+  .time-bar button { gap: 4px; }
+  #btn-speed { width: 98px; }
+  .time-bar button { flex-shrink: 1; }
+  #btn-speed [data-icon] { width: 10px; }
+  .playback { padding: 0 4px; }
+  .playback button { width: 32px; }
+  #summary { top: auto; translate: none; bottom: calc(var(--bottom) + var(--dock-height) + 22px); left: 6vw; width: 88vw; }
+  #planet-description, .telemetry > div:not(:nth-child(2)) { display: none; }
+  .identity { gap: 10px; }
+  #planet-name { font-size: clamp(32px, 9vw, 46px); }
+  #planet-english { font-size: var(--body); }
+  .telemetry { margin: 8px 0 0; }
+  .telemetry > div { justify-content: start; gap: 10px; font-size: var(--small); }
+  dt { gap: 6px; }
+  #btn-details { position: absolute; right: 0; bottom: 6px; height: 44px; padding: 0 14px; gap: 6px; }
+  .camera-tools { top: auto; bottom: calc(var(--bottom) + var(--dock-height) + 106px); translate: none; }
+  .zoom { display: none; }
+  #date-panel, #speed-panel { top: calc(var(--top) + 112px); max-height: calc(100dvh - var(--top) - 128px); margin: 0; }
+}
+@media (max-width: 374px) {
+  .time-bar { padding: 3px; }
+  #btn-speed [data-icon] { display: none; }
+  #btn-speed { width: 88px; }
+  #btn-date { white-space: normal; max-width: 98px; line-height: 1.25; }
+  #sim-date { white-space: normal; }
+  #btn-details { font-size: var(--small); }
+}
+@media (max-height: 590px) and (orientation: landscape) {
+  :root { --top: 10px; --bottom: 10px; --side: 14px; --title: 34px; --dock-height: 74px; --item: 56px; }
+  #planet-description { display: none; }
+  #summary { top: 46%; bottom: auto; width: 200px; left: 4vw; translate: 0 -50%; }
+  #planet-name { font-size: var(--title); }
+  #planet-english { font-size: var(--body); }
+  .identity { gap: 10px; }
+  .telemetry { margin: 12px 0; }
+  .telemetry > div:not(:nth-child(2)) { display: none; }
+  .telemetry > div { justify-content: start; gap: 10px; font-size: var(--small); }
+  #btn-details { position: static; height: 40px; font-size: var(--small); }
+  .time-bar { top: 0; }
+  .brand { font-size: var(--body); }
+  .brand [data-icon] { display: none; }
+  .camera-tools { top: 46%; bottom: auto; translate: 0 -50%; }
+  .zoom { display: none; }
+  #date-panel, #speed-panel { top: 64px; max-height: calc(100dvh - 76px); }
+}
+@media (max-height: 590px) and (max-width: 670px) and (orientation: landscape) {
+  .brand { display: none; }
+  .time-bar { left: 0; translate: none; }
+  #top-bar { justify-content: flex-end; }
+  .time-bar { width: min(350px, 100vw - 130px); }
+  #btn-date { white-space: normal; max-width: 98px; line-height: 1.25; }
+  #sim-date { white-space: normal; }
+}
+@media (max-width: 760px) {
+  #dock { width: calc(100vw - 2 * var(--side)); }
+  #body-nav { flex: 1; --visible: 8; }
+  #body-nav .nav-btn { width: calc((100% + 2px) / var(--visible) - 2px); }
+  .thumb { max-width: 60px; }
+}
+@media (max-width: 620px) { #body-nav { --visible: 7; } }
+@media (max-width: 550px) { #body-nav { --visible: 6; } }
+@media (max-width: 488px) { #body-nav { --visible: 5; } }
+@media (max-width: 416px) { #body-nav { --visible: 4; } }
+@media (max-width: 352px) { #body-nav { --visible: 3; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
 }

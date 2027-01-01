@@ -21,7 +21,7 @@ export const SUN = {
   accent: '#ffbe55',
   description: '太阳系的中心恒星，一颗 G2V 型黄矮星，聚集了太阳系 99.86% 的质量。核心每秒将约 6 亿吨氢聚变为氦。',
   stats: [
-    ['直径', '1,392,700 公里'],
+    ['直径', '1,391,400 公里'],
     ['质量', '1.99 × 10³⁰ 公斤（33.3 万倍地球）'],
     ['表面温度', '约 5,505°C（核心 1,500 万°C）'],
     ['自转周期', '约 25.4 个地球日（赤道）'],
@@ -31,6 +31,7 @@ export const SUN = {
 };
 
 // viewRadius / viewSemiMajor 为观赏比例下的视觉尺度；真实比例由 radiusKm 与 aAU 直接换算。
+// 已知卫星数参照 JPL 收录的 IAU 目录，独立于模拟时刻。https://ssd.jpl.nasa.gov/sats/discovery.html
 export const PLANETS = [
   {
     id: 'mercury',
@@ -117,11 +118,13 @@ export const PLANETS = [
     argPerihelion: 102.93768193,
     meanAnomaly0: -2.47311027,
     periodDays: 365.256,
-    rotationHours: 23.9345,
-    axialTilt: 23.44,
-    poleAzimuth: 0.0,
+    // USNO 近似 GMST（UTC 代替 UT1），J2000 零经线相位加上局部贴图的 90° 偏移。
+    // https://aa.usno.navy.mil/faq/GAST
+    rotationHours: 24 * 24 / 24.065709824279,
+    axialTilt: 23.4393,
+    poleAzimuth: -90,
     oblateness: 0.00335,
-    spinPhase: 4.2,
+    spinPhase: (18.697375 / 24 + 0.25) * 2 * Math.PI,
     texture: 'earth_day.jpg',
     normalMap: 'earth_normal.jpg',
     nightMap: 'earth_night.jpg',
@@ -129,7 +132,7 @@ export const PLANETS = [
     specularMap: 'earth_specular.jpg',
     accent: '#5aa2ff',
     atmosphere: { color: [0.28, 0.58, 1.0], sunset: [1.0, 0.38, 0.12], density: 1.35, falloff: 6.2, radiusFactor: 1.12 },
-    description: '目前已知唯一孕育生命的星球。液态水覆盖了约 71% 的表面，适宜的大气成分与全球磁场共同守护着生命圈。',
+    description: '地球是太阳系中唯一已知孕育生命的行星。海洋覆盖了约 71% 的地表。',
     stats: [
       ['直径', '12,742 公里'],
       ['质量', '5.97 × 10²⁴ 公斤（1 地球）'],
@@ -202,13 +205,13 @@ export const PLANETS = [
     atmosphere: { color: [0.95, 0.78, 0.55], sunset: [1.0, 0.65, 0.38], density: 0.38, falloff: 8.0, radiusFactor: 1.06 },
     description: '太阳系最大的行星，质量是其他所有行星总和的 2.5 倍。著名的大红斑是一场持续了数百年的巨型风暴。',
     stats: [
-      ['直径', '139,820 公里（赤道）'],
+      ['直径', '139,822 公里'],
       ['质量', '1.90 × 10²⁷ 公斤（317.8 地球）'],
       ['自转周期', '9 小时 56 分（太阳系最快）'],
       ['公转周期', '11.86 个地球年'],
       ['轴倾角 / 偏心率', '3.13° / 0.049'],
       ['云顶温度', '约 -110°C'],
-      ['卫星数量', '95 颗已知'],
+      ['已知卫星', '115 颗'],
     ],
   },
   {
@@ -239,13 +242,13 @@ export const PLANETS = [
     atmosphere: { color: [0.95, 0.85, 0.62], sunset: [1.0, 0.74, 0.45], density: 0.34, falloff: 8.0, radiusFactor: 1.06 },
     description: '以由无数冰粒与岩屑组成的壮观光环著称。光环宽达数十万公里，厚度却往往只有几十米，平均密度比水还低。',
     stats: [
-      ['直径', '116,460 公里（赤道）'],
+      ['直径', '116,464 公里'],
       ['质量', '5.68 × 10²⁶ 公斤（95.2 地球）'],
       ['自转周期', '10 小时 39 分'],
       ['公转周期', '29.46 个地球年'],
       ['轴倾角 / 偏心率', '26.73° / 0.054'],
       ['云顶温度', '约 -140°C'],
-      ['卫星数量', '146 颗已知'],
+      ['已知卫星', '293 颗'],
     ],
   },
   {
@@ -282,7 +285,7 @@ export const PLANETS = [
       ['公转周期', '84.01 个地球年'],
       ['轴倾角 / 偏心率', '97.77° / 0.047'],
       ['平均温度', '约 -195°C'],
-      ['卫星数量', '28 颗已知'],
+      ['已知卫星', '29 颗'],
     ],
   },
   {
@@ -318,7 +321,7 @@ export const PLANETS = [
       ['公转周期', '164.8 个地球年'],
       ['轴倾角 / 偏心率', '28.32° / 0.009'],
       ['平均温度', '约 -200°C'],
-      ['卫星数量', '16 颗已知'],
+      ['已知卫星', '16 颗'],
     ],
   },
 ];

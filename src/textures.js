@@ -28,6 +28,7 @@ export async function loadTextures(renderer, onProgress) {
     entries.map(async ([key, { file, srgb }]) => {
       const texture = await loader.loadAsync(baseUrl + file);
       texture.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+      if (key === 'earth_clouds' || key === 'sun') texture.wrapS = THREE.RepeatWrapping;
       texture.anisotropy = maxAnisotropy;
       completed += 1;
       onProgress(completed, entries.length, file);

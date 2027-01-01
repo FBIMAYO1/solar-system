@@ -10,93 +10,106 @@
 <body>
   <div id="canvas-container"></div>
   <div id="labels-layer"></div>
-  <div class="vignette" aria-hidden="true"></div>
-
-  <div id="loading-screen">
+  <div id="loading-screen" role="status">
     <div class="loading-card">
-      <div class="loading-kicker">SOLAR SYSTEM · REAL-TIME EPHEMERIS</div>
-      <h1>太阳系</h1>
+      <span data-icon="planet"></span>
       <div class="loading-bar"><div id="loading-bar-fill"></div></div>
-      <p id="loading-status">正在加载高精度行星影像…</p>
+      <p id="loading-status">正在加载天体影像…</p>
     </div>
   </div>
 
-  <header id="top-bar" class="glass">
-    <div class="brand">
-      <h1>太阳系</h1>
-      <span class="brand-sub">J2000 星历 · 开普勒轨道</span>
+  <header id="top-bar">
+    <h1 class="brand"><span data-icon="planet"></span>太阳系</h1>
+
+    <div class="time-bar glass" role="group" aria-label="模拟时间">
+      <button id="btn-date" aria-expanded="false" aria-controls="date-panel" title="设置模拟时间">
+        <span data-icon="calendar"></span><time id="sim-date">—</time><span data-icon="down"></span>
+      </button>
+      <div class="playback">
+        <button id="btn-reverse" aria-label="反向播放" aria-pressed="false" title="反向播放"><span data-icon="rewind"></span></button>
+        <button id="btn-pause" aria-label="暂停" title="暂停（空格键）"><span data-icon="pause"></span></button>
+        <button id="btn-forward" aria-label="正向播放或加速" title="正向播放 / 加速"><span data-icon="forward"></span></button>
+      </div>
+      <button id="btn-speed" aria-expanded="false" aria-controls="speed-panel" title="调整时间流速">
+        <span id="sim-rate-label"></span><span data-icon="down"></span>
+      </button>
     </div>
 
-    <div class="clock-box">
-      <div id="sim-date">—</div>
-      <div id="sim-rate-label">时间流速：—</div>
-    </div>
-
-    <div class="time-controls">
-      <div class="time-buttons">
-        <button id="btn-pause" class="ctrl-btn" type="button" title="暂停 / 继续（空格键）">暂停</button>
-        <button id="btn-reverse" class="ctrl-btn" type="button" title="反转时间流向">反向</button>
-        <button id="btn-now" class="ctrl-btn" type="button" title="回到当前真实时刻">此刻</button>
-      </div>
-      <input id="speed-slider" type="range" min="-1.55" max="1.5" step="0.01" value="-0.6" aria-label="时间流速" />
-      <div class="speed-presets">
-        <button type="button" data-speed="0.03" class="preset-btn">慢速</button>
-        <button type="button" data-speed="0.25" class="preset-btn active">标准</button>
-        <button type="button" data-speed="2" class="preset-btn">快速</button>
-        <button type="button" data-speed="20" class="preset-btn">高速</button>
-      </div>
+    <div class="tools">
+      <button id="btn-settings" class="glass round" aria-controls="settings-panel" aria-expanded="false" aria-label="显示设置" title="显示设置"><span data-icon="settings"></span></button>
+      <button id="btn-fullscreen" class="glass round" aria-label="全屏" title="全屏"><span data-icon="expand"></span></button>
     </div>
   </header>
 
-  <section id="settings-panel" class="glass" aria-label="显示设置">
-    <div class="settings-title">显示设置</div>
-    <label class="toggle-row">
-      <span>轨道线</span>
-      <input type="checkbox" id="toggle-orbits" checked />
-      <i class="switch"></i>
-    </label>
-    <label class="toggle-row">
-      <span>天体标签</span>
-      <input type="checkbox" id="toggle-labels" checked />
-      <i class="switch"></i>
-    </label>
-    <label class="toggle-row">
-      <span>真实天文比例</span>
-      <input type="checkbox" id="toggle-real-scale" />
-      <i class="switch"></i>
-    </label>
-    <label class="toggle-row">
-      <span>银河与星空</span>
-      <input type="checkbox" id="toggle-sky" checked />
-      <i class="switch"></i>
-    </label>
-    <p id="scale-note">观赏比例：行星尺寸与间距已放大以便观察</p>
+  <form id="date-panel" class="popup glass" hidden>
+    <label for="date-input">模拟时间（UTC）</label>
+    <input type="datetime-local" id="date-input" required min="0001-01-01T00:00" max="9999-12-31T23:59" />
+    <div class="date-actions">
+      <button id="btn-now" type="button">回到此刻</button>
+      <button type="submit">确定</button>
+    </div>
+  </form>
+
+  <section id="speed-panel" class="popup glass" aria-label="时间流速" hidden>
+    <div class="panel-head"><label for="speed-slider">时间流速</label><output id="rate-output" for="speed-slider"></output></div>
+    <input id="speed-slider" type="range" min="0" max="6.436" step="0.001" />
+    <div class="presets">
+      <button data-seconds="1">实时</button>
+      <button data-seconds="600">10 分钟</button>
+      <button data-seconds="3600">1 小时</button>
+      <button data-seconds="21600">6 小时</button>
+      <button data-seconds="86400">1 天</button>
+      <button data-seconds="1728000">20 天</button>
+    </div>
   </section>
 
-  <aside id="info-panel" class="glass hidden" aria-live="polite">
-    <button id="close-panel" type="button" title="关闭信息面板（Esc）" aria-label="关闭">&times;</button>
-    <div id="planet-kicker" class="panel-kicker">PLANET</div>
-    <h2 id="planet-name"></h2>
+  <section id="settings-panel" class="popup glass" aria-label="显示设置" hidden>
+    <h2>显示设置</h2>
+    <label class="toggle-row">全景轨道线<input type="checkbox" id="toggle-orbits" role="switch" checked /></label>
+    <label class="toggle-row">全景天体标签<input type="checkbox" id="toggle-labels" role="switch" checked /></label>
+    <label class="toggle-row">银河与星空<input type="checkbox" id="toggle-sky" role="switch" checked /></label>
+    <label class="toggle-row">真实天文比例<input type="checkbox" id="toggle-real-scale" role="switch" /></label>
+    <p id="scale-note">当前为观赏比例，天体大小与间距经过调整。</p>
+    <footer id="attribution">
+      贴图 <a href="https://www.solarsystemscope.com/" target="_blank" rel="noopener noreferrer">Solar System Scope</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>)<br/>
+      轨道根数 NASA / JPL · J2000
+    </footer>
+  </section>
+
+  <main id="summary" hidden>
+    <div class="identity"><h2 id="planet-name"></h2><span id="planet-english" lang="en"></span></div>
     <p id="planet-description"></p>
-    <div class="live-telemetry">
-      <div class="telemetry-row">
-        <span id="live-dist-label">距太阳</span>
-        <strong id="live-dist-value">—</strong>
-      </div>
-      <div class="telemetry-row">
-        <span id="live-light-label">阳光传播需时</span>
-        <strong id="live-light-time">—</strong>
-      </div>
+    <dl class="telemetry">
+      <div><dt><span data-icon="diameter"></span>直径</dt><dd id="diameter"></dd></div>
+      <div><dt><span data-icon="sun"></span><span id="live-dist-label"></span></dt><dd id="live-dist-value"></dd></div>
+      <div><dt><span data-icon="clock"></span><span id="live-light-label"></span></dt><dd id="live-light-time"></dd></div>
+    </dl>
+    <button id="btn-details" class="glass" aria-haspopup="dialog">天体详情<span data-icon="right"></span></button>
+  </main>
+
+  <dialog id="info-panel" class="glass" aria-labelledby="details-name">
+    <div class="panel-head">
+      <h2 id="details-name"></h2>
+      <button id="close-panel" aria-label="关闭" title="关闭（Esc）"><span data-icon="close"></span></button>
     </div>
-    <ul id="planet-facts"></ul>
-  </aside>
+    <div class="details-scroll">
+      <p id="details-description"></p>
+      <dl id="planet-facts"></dl>
+    </div>
+  </dialog>
 
-  <nav id="body-nav" class="glass" aria-label="天体导航"></nav>
+  <div class="camera-tools">
+    <div class="glass zoom">
+      <button id="zoom-in" title="放大" aria-label="放大"><span data-icon="plus"></span></button>
+      <button id="zoom-out" title="缩小" aria-label="缩小"><span data-icon="minus"></span></button>
+    </div>
+    <button class="glass round" id="recenter" title="重置视角" aria-label="重置视角"><span data-icon="center"></span></button>
+  </div>
 
-  <div id="controls-hint">拖拽旋转 · 滚轮缩放 · 点击天体追踪 · 空格暂停</div>
-  <footer id="attribution">
-    影像贴图：<a href="https://www.solarsystemscope.com/" target="_blank" rel="noopener noreferrer">Solar System Scope</a> (CC BY 4.0) · NASA / JPL 轨道根数
-  </footer>
+  <nav id="dock" class="glass" aria-label="天体导航">
+    <button class="nav-btn" data-focus="overview"><span data-icon="overview"></span>全景</button>
+    <div id="body-nav"></div>
+  </nav>
 
   <script type="module" src="/src/main.js"></script>
 </body>

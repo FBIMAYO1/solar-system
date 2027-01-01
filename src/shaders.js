@@ -108,7 +108,7 @@ export function createGiantMaterial(data, textures) {
 }
 
 // 地球表面：海洋低粗糙度高光、云层地表投影、夜间城市灯光（受云层遮挡）、晨昏蒙影过渡与地表大气蓝边。
-export function createEarthMaterial(textures) {
+export function createEarthMaterial(textures, cloudOffset, pole) {
   const mat = new THREE.MeshStandardMaterial({
     map: textures.earth,
     normalMap: textures.earth_normal,
@@ -120,12 +120,16 @@ export function createEarthMaterial(textures) {
     mat,
     'earth-surface',
     {
+      uCloudOffset: cloudOffset,
+      uPole: pole,
       uNightMap: { value: textures.earth_night },
       uCloudMap: { value: textures.earth_clouds },
       uSpecMap: { value: textures.earth_spec },
       uSunPos: { value: SUN_WORLD_POS },
     },
     `${WORLD_FRAGMENT_PARS}
+     uniform float uCloudOffset;
+     uniform vec3 uPole;
      uniform sampler2D uNightMap;
      uniform sampler2D uCloudMap;
      uniform sampler2D uSpecMap;
@@ -135,32 +139,48 @@ export function createEarthMaterial(textures) {
         '#include <roughnessmap_fragment>',
         `
         float specMask = texture2D(uSpecMap, vPlanetUv).r;
-        float roughnessFactor = mix(0.93, 0.18, smoothstep(0.2, 0.8, specMask));`,
+        float roughnessFactor = mix(0.95, 0.32, smoothstep(0.2, 0.8, specMask));`,
       ],
       [
         '#include <map_fragment>',
         `#include <map_fragment>
-        float earthCloudCover = smoothstep(0.06, 0.8, texture2D(uCloudMap, vPlanetUv).g);
-        diffuseColor.rgb *= 1.0 - earthCloudCover * 0.36;`,
+        vec3 earthNormalW = normalize(vPlanetWorldNormal);
+        vec3 toSunEarth = normalize(uSunPos - vPlanetWorldPos);
+        float ndlEarth = dot(earthNormalW, toSunEarth);
+        // 从地表向光源求云壳交点。投影到经纬方向，斜射时影子会远离云底。
+        vec3 tangent = cross(uPole, earthNormalW);
+        float cosLat = max(length(tangent), 0.015);
+        vec3 east = tangent / cosLat;
+        vec3 north = cross(earthNormalW, east);
+        float mu = max(ndlEarth, 0.0);
+        float path = sqrt(mu * mu + 0.006009) - mu;
+        vec2 offset = path * vec2(dot(east, toSunEarth) / (2.0 * cosLat), dot(north, toSunEarth)) / PI;
+        vec2 cloudUV = vPlanetUv - vec2(uCloudOffset, 0.0);
+        float cloudShadow = texture2D(uCloudMap, cloudUV + offset).g;
+        diffuseColor.rgb *= 1.0 - 0.56 * smoothstep(0.012, 0.55, cloudShadow);`,
       ],
       [
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
-        vec3 earthNormalW = normalize(vPlanetWorldNormal);
-        vec3 toSunEarth = normalize(uSunPos - vPlanetWorldPos);
-        float ndlEarth = dot(earthNormalW, toSunEarth);
-        float nightMask = 1.0 - smoothstep(-0.12, 0.14, ndlEarth);
+        float earthCloudCover = smoothstep(0.01, 0.82, texture2D(uCloudMap, cloudUV).g);
+        float nightMask = 1.0 - smoothstep(-0.18, 0.07, ndlEarth);
         float cityRed = texture2D(uNightMap, vPlanetUv).r;
-        float cityStrength = smoothstep(0.003, 0.22, cityRed);
-        vec3 lampColor = mix(vec3(1.0, 0.66, 0.28), vec3(1.0, 0.9, 0.72), smoothstep(0.15, 0.75, cityRed));
-        totalEmissiveRadiance += lampColor * cityStrength * 3.6 * nightMask * (1.0 - earthCloudCover * 0.85);`,
+        float cityStrength = smoothstep(0.001, 0.25, cityRed);
+        vec3 lampColor = mix(vec3(1.0, 0.39, 0.09), vec3(1.0, 0.70, 0.34), smoothstep(0.15, 0.75, cityRed));
+        totalEmissiveRadiance += lampColor * cityStrength * 1.8 * nightMask * (1.0 - earthCloudCover * 0.72);`,
       ],
       [
         '#include <opaque_fragment>',
         `
         float ndvEarth = clamp(dot(earthNormalW, normalize(cameraPosition - vPlanetWorldPos)), 0.0, 1.0);
-        float surfaceHaze = pow(1.0 - ndvEarth, 3.4) * smoothstep(-0.05, 0.45, ndlEarth);
-        outgoingLight += vec3(0.14, 0.36, 0.88) * surfaceHaze * 0.5;
+        float grazing = 1.0 - ndvEarth;
+        float daylight = smoothstep(-0.1, 0.42, ndlEarth);
+        float haze = (0.026 + 0.84 * grazing * grazing * grazing) * daylight;
+        float twilight = 1.0 - smoothstep(0.0, 0.19, abs(ndlEarth));
+        outgoingLight = min(outgoingLight, vec3(1.24, 1.32, 1.48));
+        outgoingLight *= mix(vec3(1.0, 0.68, 0.48), vec3(1.0), daylight);
+        outgoingLight += vec3(0.06, 0.36, 0.98) * haze;
+        outgoingLight += vec3(0.56, 0.14, 0.04) * twilight * grazing * grazing * 0.11;
         #include <opaque_fragment>`,
       ],
     ]
@@ -170,7 +190,6 @@ export function createEarthMaterial(textures) {
 // 云层独立球壳：亮度来自 alpha 灰度，强化对比以保留大陆清晰度；自转略快于地表模拟纬向风。
 export function createCloudMaterial(cloudTexture) {
   const mat = new THREE.MeshStandardMaterial({
-    map: cloudTexture,
     alphaMap: cloudTexture,
     color: 0xffffff,
     roughness: 0.95,
@@ -184,7 +203,7 @@ export function createCloudMaterial(cloudTexture) {
       '#include <alphamap_fragment>',
       `
       float cloudAlpha = texture2D( alphaMap, vAlphaMapUv ).g;
-      diffuseColor.a = smoothstep(0.05, 0.72, cloudAlpha) * 0.96;`
+      diffuseColor.a = smoothstep(0.0, 0.81, sqrt(cloudAlpha)) * 0.97;`
     );
   };
   return mat;
@@ -301,7 +320,7 @@ export function createRingMaterial(ringTexture, ringUniforms, colors) {
         float along = dot(rel, S);
         float perp = length(rel - S * along);
         float inCylShadow = smoothstep(uPlanetRadius * 0.94, uPlanetRadius * 1.06, perp);
-        float onNightSide = 1.0 - smoothstep(-0.35, 0.1, along);
+        float onNightSide = 1.0 - smoothstep(-0.35, 0.1, along / max(uPlanetRadius, 1e-4));
         // 本影内保留 8% 土星反照（planet-shine）散射，让环影呈现朦胧暗环质感而非纯黑空洞
         float shadowLit = mix(0.08, 1.0, inCylShadow);
         float planetShadow = mix(1.0, shadowLit, onNightSide);
@@ -313,6 +332,8 @@ export function createRingMaterial(ringTexture, ringUniforms, colors) {
         vec3 baseCol = mix(uSparseColor, uDenseColor, smoothstep(0.05, 0.97, alpha));
         vec3 litCol = baseCol * (faceLit + forwardScatter) * planetShadow * uBrightScale;
         gl_FragColor = vec4(litCol, alpha);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
   });
@@ -395,10 +416,10 @@ export function createSunMaterial(sunTexture) {
         float fine = noise2(vSunUv * vec2(340.0, 170.0) + uTime * 0.08);
         float mu = clamp(dot(normalize(vSunNormalW), normalize(cameraPosition - vSunPosW)), 0.0, 1.0);
         float limb = pow(max(mu, 1e-4), 0.62);
-        float convection = 0.78 + 0.36 * granules + 0.12 * fine;
+        float convection = 0.58 + 0.52 * granules + 0.32 * fine;
         // 中心暖金白、边缘深橙红的太阳光球临边昏暗曲线（线性 HDR 约 0.25 ~ 1.25）
-        vec3 centerTint = vec3(1.42, 1.85, 2.6);
-        vec3 edgeTint = vec3(0.98, 1.05, 1.2);
+        vec3 centerTint = vec3(1.65, 1.23, 0.72);
+        vec3 edgeTint = vec3(0.82, 0.46, 0.24);
         vec3 photosphere = base * mix(edgeTint, centerTint, limb) * convection;
         diffuseColor.rgb = photosphere;
         `
@@ -467,9 +488,7 @@ export function createCoronaMaterial() {
 export function createAtmosphereMaterial(cfg, sunPosUniform) {
   return new THREE.ShaderMaterial({
     uniforms: {
-      uPlanetCenter: { value: new THREE.Vector3() },
-      uPlanetRadius: { value: 1 },
-      uOuterRadius: { value: 1.1 },
+      uRadiusFactor: { value: cfg.radiusFactor },
       uColor: { value: new THREE.Vector3(...cfg.color) },
       uSunsetColor: { value: new THREE.Vector3(...cfg.sunset) },
       uDensity: { value: cfg.density },
@@ -483,11 +502,16 @@ export function createAtmosphereMaterial(cfg, sunPosUniform) {
     vertexShader: /* glsl */ `
       #include <common>
       #include <logdepthbuf_pars_vertex>
-      varying vec3 vWorldPos;
+      varying vec3 vShell;
+      varying vec3 vEye;
+      varying vec3 vLight;
+      uniform vec3 uSunPos;
       void main() {
-        vec4 wp = modelMatrix * vec4(position, 1.0);
-        vWorldPos = wp.xyz;
-        vec4 mvPosition = viewMatrix * wp;
+        // 在单位球局部空间求切线高度，消除扁率导致的极区光晕脱节。
+        vShell = position;
+        vEye = inverse(modelViewMatrix)[3].xyz;
+        vLight = (inverse(modelMatrix) * vec4(uSunPos, 1.0)).xyz;
+        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
         gl_Position = projectionMatrix * mvPosition;
         #include <logdepthbuf_vertex>
       }
@@ -495,34 +519,29 @@ export function createAtmosphereMaterial(cfg, sunPosUniform) {
     fragmentShader: /* glsl */ `
       #include <common>
       #include <logdepthbuf_pars_fragment>
-      uniform vec3 uPlanetCenter;
-      uniform float uPlanetRadius;
-      uniform float uOuterRadius;
+      uniform float uRadiusFactor;
       uniform vec3 uColor;
       uniform vec3 uSunsetColor;
       uniform float uDensity;
       uniform float uFalloff;
-      uniform vec3 uSunPos;
-      varying vec3 vWorldPos;
+      varying vec3 vShell;
+      varying vec3 vEye;
+      varying vec3 vLight;
       void main() {
         #include <logdepthbuf_fragment>
-        vec3 rd = normalize(vWorldPos - cameraPosition);
-        vec3 oc = uPlanetCenter - cameraPosition;
-        float tca = max(dot(oc, rd), 0.0);
-        vec3 P = cameraPosition + rd * tca;
-        float b = length(P - uPlanetCenter);
-        float shellThickness = uOuterRadius - uPlanetRadius;
-        float hNorm = clamp((b - uPlanetRadius) / shellThickness, 0.0, 1.0);
-
-        float limbEdge = smoothstep(uPlanetRadius * 0.992, uPlanetRadius * 1.012, b);
+        vec3 rd = normalize(vShell - vEye);
+        vec3 P = vShell - rd * dot(vShell, rd);
+        float b = length(P) * uRadiusFactor;
+        float hNorm = clamp((b - 1.0) / max(1e-4, uRadiusFactor - 1.0), 0.0, 1.0);
+        float limbEdge = smoothstep(0.993, 1.003, b);
         float edgeBase = clamp(1.0 - hNorm, 0.0, 1.0);
         float edgeFade = edgeBase * sqrt(edgeBase);
 
-        vec3 nAtm = normalize(P - uPlanetCenter);
-        vec3 toSun = normalize(uSunPos - P);
+        vec3 nAtm = P / max(length(P), 1e-4);
+        vec3 toSun = normalize(vLight - P);
         float sunDot = dot(nAtm, toSun);
         float day = smoothstep(-0.22, 0.38, sunDot);
-        float twilightBand = exp(-pow(sunDot * 4.2, 2.0));
+        float twilightBand = exp(-sunDot * sunDot * 17.64);
 
         float phBase = clamp(dot(rd, -toSun), 0.0, 1.0);
         float phase = 0.78 + 0.85 * phBase * phBase * phBase * phBase;
@@ -530,13 +549,27 @@ export function createAtmosphereMaterial(cfg, sunPosUniform) {
         float duskGlow = exp(-hNorm * uFalloff * 1.7) * twilightBand * limbEdge * 0.5 * edgeFade;
 
         vec3 color = mix(uColor, uSunsetColor, clamp(duskGlow / max(dayGlow + duskGlow, 1e-4), 0.0, 1.0));
-        float alpha = clamp((dayGlow + duskGlow) * uDensity * 0.85, 0.0, 1.0);
+        float alpha = clamp((dayGlow + duskGlow) * uDensity * 0.77, 0.0, 1.0);
         gl_FragColor = vec4(color * 1.2, alpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
     `,
   });
+}
+
+// 低频采样保留银河的尘埃带，点状恒星单独绘制，以免放大低分辨率星点。
+export function createGalaxyMaterial(map) {
+  const mat = new THREE.MeshBasicMaterial({ map, side: THREE.BackSide, depthWrite: false });
+  mat.customProgramCacheKey = () => 'galaxy-dust';
+  mat.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
+      vec3 dust = textureLod(map, vMapUv, 2.6).rgb;
+      dust = dust / (1.0 + dust * 32.0);
+      diffuseColor.rgb = vec3(0.0018, 0.0032, 0.0065) + dust * vec3(0.82, 0.97, 1.42);
+    `);
+  };
+  return mat;
 }
 
 // 天球银河背景与星点（点精灵圆高斯光斑 + 黑体色温）。
@@ -568,7 +601,7 @@ export function createStarPointsMaterial(pixelRatio) {
         #include <logdepthbuf_fragment>
         vec2 c = gl_PointCoord - 0.5;
         float r2 = dot(c, c) * 4.0;
-        float alpha = exp(-r2 * 4.5) * smoothstep(1.0, 0.6, r2);
+        float alpha = exp(-r2 * 6.5) * (1.0 - smoothstep(0.6, 1.0, r2));
         if (alpha < 0.01) discard;
         gl_FragColor = vec4(vColor, alpha);
       }
